@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
+import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	BROWSER_SKIP,
 	type Browser,
@@ -231,6 +231,32 @@ describe("the start screen's session", { skip: BROWSER_SKIP }, () => {
 			}
 		});
 	}
+
+	// The sheet's close took the focus back to the button that opened it, right after the composer had it: in Chrome what
+	// the person typed was lost, in WebKit its first letter ended up last ("elloH").
+	it("a Session picked in the add sheet leaves the focus to its composer (desktop)", async () => {
+		const w = await codingWorld(DESKTOP);
+		try {
+			const { browser } = w.page;
+			// Opened at a place, so the pick goes on to another address.
+			await w.page.open(w.at([w.pi, w.p3]));
+			await browser.click("[data-coding-new-more]");
+			await browser.click("[data-coding-new-entry='any']");
+			await browser.click(`[data-things-make='${SessionWorkspace.name}']`);
+			await browser.wait(`location.pathname.includes("/~new/")`);
+			await browser.wait(`document.querySelector("[data-sheet-frame]") === null`);
+			await browser.wait(`document.activeElement === document.querySelector(${JSON.stringify(FIELD)})`);
+			await stillScreen(browser);
+			assert.equal(
+				await browser.evaluate(`document.activeElement === document.querySelector(${JSON.stringify(FIELD)})`),
+				true,
+				"the composer keeps the focus",
+			);
+			assert.deepEqual(browser.errors, []);
+		} finally {
+			await w.close();
+		}
+	});
 
 	it("the first-login sign-in's submit sends only its answer, never a session (desktop)", async () => {
 		// No model provider anywhere yet: a send asks for a first login.

@@ -1,7 +1,8 @@
 // The things plugin's `SheetFrame` (`/v1/web`'s token): the frame every sheet and dialog of the page draws in.
 // Elanor's `Modal` from 48rem of the viewport. On phones the request browser uses the row menu's bottom drawer
 // and other frames fill the available height.
-// Each dismissal calls `onClose`, the owner's `sheet.close()`.
+// Each dismissal calls `onClose`, the owner's `sheet.close()`. Closed, the focus goes back to where it was, unless the
+// sheet's act opened another page: then it is that page's (`useFinalFocus`).
 
 import { Button, Drawer, Heading, IconButton, Modal, Stack } from "@earendil-works/elanor-react";
 import { thingsMessages as messages } from "@earendil-works/pi-roam/v1";
@@ -16,6 +17,7 @@ import {
 	useEffect,
 	useLayoutEffect,
 	useRef,
+	useState,
 } from "react";
 import type { SettingsDetailSheet } from "./contract.web.ts";
 import { BottomDrawer } from "./row-sheet.tsx";
@@ -103,6 +105,20 @@ function RequestPane({ title, navigation, onClose, children }: BrowserProps) {
 	);
 }
 
+/**
+ * Whether the focus goes back as the sheet closes. Not when the page went on to another address (a Session picked opens the
+ * start screen): Base UI decides as the popup goes, before the new page's own field takes the focus, and would take it from
+ * that field right after. Nor when the focus is already elsewhere, Base UI's own rule where no function is given.
+ */
+function useFinalFocus(): () => boolean {
+	const [opened] = useState(() => location.href);
+	return () => {
+		if (location.href !== opened) return false;
+		const focused = document.activeElement;
+		return focused === null || focused === document.body || focused.closest("[data-sheet-frame]") !== null;
+	};
+}
+
 /** A sheet's frame: a modal on a wide viewport, a drawer on a phone. */
 export function FramedSheet({
 	title,
@@ -117,6 +133,7 @@ export function FramedSheet({
 	// The sheet is a modal command scope on its popup: a press inside walks on to the page-level scope, never into the
 	// view under it, and while it is open a press whose focus is elsewhere starts here.
 	const scope = useOverlayCommandScope();
+	const finalFocus = useFinalFocus();
 	const dismissed = (open: boolean) => {
 		if (!open) onClose();
 	};
@@ -159,7 +176,12 @@ export function FramedSheet({
 					<Drawer.Portal>
 						<Drawer.Backdrop />
 						<Drawer.Viewport className={styles.viewport}>
-							<Drawer.Popup className={styles.drawer} data-sheet-frame="drawer" ref={scope.ref}>
+							<Drawer.Popup
+								className={styles.drawer}
+								data-sheet-frame="drawer"
+								finalFocus={finalFocus}
+								ref={scope.ref}
+							>
 								{content(
 									Drawer.Title,
 									<Drawer.Close render={<Button data-sheet-close="" hierarchy="tertiary" />}>
@@ -177,7 +199,7 @@ export function FramedSheet({
 			<Modal.Portal>
 				<Modal.Backdrop variant="blur" />
 				<Modal.Viewport>
-					<Modal.Popup className={styles.modal} data-sheet-frame="modal" ref={scope.ref}>
+					<Modal.Popup className={styles.modal} data-sheet-frame="modal" finalFocus={finalFocus} ref={scope.ref}>
 						{content(
 							Modal.Title,
 							<Modal.Close
