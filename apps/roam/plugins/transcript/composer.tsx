@@ -357,6 +357,7 @@ function PersonComposer(props: ComposerProps & { readonly person: PersonId }) {
 					data-message=""
 					onKeyDown={onPromptKey}
 					placeholder={placeholder ?? t("placeholder")}
+					ref={focusWhenTypedInto}
 				/>
 				<Composer.Controls className={styles.controls}>
 					{attachable ? (
@@ -663,6 +664,21 @@ function EventNotice({ text, onClose }: { readonly text: string; readonly onClos
 			<Notice.Close aria-label={t("close")} />
 		</Notice.Root>
 	);
+}
+
+/**
+ * Gives the field the focus before text goes into it. With the focus on an element around the field (a pane's body) and
+ * the caret still in it, WebKit types into the field and moves the focus only then, between `beforeinput` and `input`.
+ * Elanor's editor puts its last caret back on focus, the one from before the letter, so "ja tak" became "a takj".
+ */
+function focusWhenTypedInto(field: HTMLElement | null): (() => void) | undefined {
+	if (field === null) return undefined;
+	const focus = () => {
+		if (document.activeElement !== field) field.focus({ preventScroll: true });
+	};
+	// Captured: before the editor's own listener reads where the edit starts.
+	field.addEventListener("beforeinput", focus, { capture: true });
+	return () => field.removeEventListener("beforeinput", focus, { capture: true });
 }
 
 /** Whom a send goes to as chat mode says: the people while it is on, else (none given too) the agent. */

@@ -613,6 +613,25 @@ describe("the composer on page stand-ins", () => {
 		assert.deepEqual(w!.page.errors, []);
 	});
 
+	// The caret is still in the field while an element around it has the focus (a pane's body): WebKit types the letter
+	// there and moves the focus only then, before `input`. The editor put its old caret back, so "ja tak" became "a takj".
+	it("text typed with the focus on an element around the field keeps its order, as WebKit types it", async () => {
+		await opened("");
+		const message = await present("[data-composer] [data-message]");
+		const around = message.closest<HTMLElement>("[data-composer]")!;
+		around.tabIndex = -1;
+		around.focus();
+		getSelection()!.collapse(message, 0);
+		assert.ok(document.activeElement === around, "the focus is around the field");
+		// In WebKit's order: the letter in the text, then the focus (unless the field has it), then `input`.
+		message.addEventListener("input", () => message.focus(), { capture: true, once: true });
+		insertText(message, "j");
+		insertText(message, "a tak");
+		assert.equal(field(), "ja tak");
+		assert.ok(document.activeElement === message, "the field has the focus");
+		assert.deepEqual(w!.page.errors, []);
+	});
+
 	it("a refused Cancel of a compaction says why above the field, the focus staying on Cancel", async () => {
 		await opened("");
 		await present("[data-composer] [data-message]");
