@@ -641,6 +641,30 @@ describe("the composer", () => {
 		assert.ok(document.activeElement === elsewhere, "the focus stays where the reader moved it");
 	});
 
+	// The caret is still in the field while an element around it has the focus (a pane's body): WebKit types the letter
+	// there and moves the focus only then, before `input`. The editor put its old caret back, so "ja tak" became "a takj".
+	it("text typed with the focus on an element around the field keeps its order, as WebKit types it", async () => {
+		const w = await opened("");
+		const message = await present("[data-composer] [data-message]");
+		const around = message.closest<HTMLElement>("[data-composer]")!;
+		around.tabIndex = -1;
+		around.focus();
+		getSelection()!.collapse(message, 0);
+		assert.ok(document.activeElement === around, "the focus is around the field");
+		// Chromium won't type into an unfocused field. Deliver WebKit's first edit up to the point of insertion.
+		const edit = new InputEvent("beforeinput", {
+			inputType: "insertText",
+			data: "j",
+			bubbles: true,
+			cancelable: true,
+		});
+		assert.ok(message.dispatchEvent(edit), "the browser still inserts the letter");
+		assert.ok(document.activeElement === message, "the field has focus before insertion");
+		await w.page.user.keyboard("ja tak");
+		assert.equal(field(), "ja tak");
+		assert.deepEqual(w.page.errors, []);
+	});
+
 	it("a refused Cancel of a compaction says why above the field, the focus staying on Cancel", async () => {
 		const w = await opened("");
 		await present("[data-composer] [data-message]");
